@@ -1,0 +1,34 @@
+---
+title: "21 - Data Processing"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+project_root <- normalizePath(getwd(), winslash = "/")
+if (!file.exists(file.path(project_root, "00_requirements.R"))) {
+  input_file <- knitr::current_input()
+  if (!is.null(input_file) && file.exists(input_file)) {
+    project_root <- normalizePath(dirname(input_file), winslash = "/")
+  }
+}
+if (!file.exists(file.path(project_root, "00_requirements.R"))) {
+  stop("Cannot find 00_requirements.R. Open the folder containing all project files in RStudio, then knit again.")
+}
+knitr::opts_knit$set(root.dir = project_root)
+source(file.path(project_root, "00_requirements.R"))
+source(file.path(project_root, "02_funct_DataProcessing.R"))
+clean_file <- file.path(project_root, "12_CleanedData.RData")
+if (!file.exists(clean_file)) stop("Missing 12_CleanedData.RData. Knit 11_DataCleaning.Rmd first.")
+load(clean_file)
+```
+
+```{r process}
+processed <- process_institution_data(clean_data)
+four_year_data <- processed$four_year_data
+eligible_data <- processed$eligible_data
+group_summary <- processed$group_summary
+print(group_summary)
+save(four_year_data, eligible_data, group_summary, file = "22_DataSaving.RData")
+write_csv(group_summary, "22_GroupSummary.csv")
+```
+

@@ -1,0 +1,27 @@
+---
+title: "31 - Data Visualization"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+# Analysis files live in Analysis/; use the project root for all relative paths.
+knitr::opts_knit$set(root.dir = normalizePath("..", winslash = "/", mustWork = TRUE))
+source("00_requirements.R")
+source("R/03_funct_Plots.R")
+load("Data/22_DataSaving.RData")
+dir.create("Results", showWarnings = FALSE)
+```
+
+```{r plots, fig.width=8, fig.height=5}
+p1 <- make_graduation_histogram(four_year_data)
+p2 <- make_stem_share_histogram(four_year_data)
+p3 <- make_group_boxplot(eligible_data)
+p1; p2; p3
+ggsave("Results/31_GraduationHistogram.png", p1, width=8, height=5)
+ggsave("Results/32_STEMShareHistogram.png", p2, width=8, height=5)
+ggsave("Results/33_GraduationBySTEMGroup.png", p3, width=8, height=5)
+```
+
+```{r summaries}
+print(group_summary)
+```

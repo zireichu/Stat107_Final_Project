@@ -1,0 +1,38 @@
+---
+title: "31 - Data Visualization"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+project_root <- normalizePath(getwd(), winslash = "/")
+if (!file.exists(file.path(project_root, "00_requirements.R"))) {
+  input_file <- knitr::current_input()
+  if (!is.null(input_file) && file.exists(input_file)) {
+    project_root <- normalizePath(dirname(input_file), winslash = "/")
+  }
+}
+if (!file.exists(file.path(project_root, "00_requirements.R"))) {
+  stop("Cannot find 00_requirements.R. Open the folder containing all project files in RStudio, then knit again.")
+}
+knitr::opts_knit$set(root.dir = project_root)
+source(file.path(project_root, "00_requirements.R"))
+source(file.path(project_root, "03_funct_Plots.R"))
+processed_file <- file.path(project_root, "22_DataSaving.RData")
+if (!file.exists(processed_file)) stop("Missing 22_DataSaving.RData. Knit 21_DataProcessing.Rmd first.")
+load(processed_file)
+```
+
+```{r plots, fig.width=8, fig.height=5}
+p1 <- make_graduation_histogram(four_year_data)
+p2 <- make_stem_share_histogram(four_year_data)
+p3 <- make_group_boxplot(eligible_data)
+p1; p2; p3
+ggsave("31_GraduationHistogram.png", p1, width=8, height=5)
+ggsave("32_STEMShareHistogram.png", p2, width=8, height=5)
+ggsave("33_GraduationBySTEMGroup.png", p3, width=8, height=5)
+```
+
+```{r summaries}
+print(group_summary)
+```
+

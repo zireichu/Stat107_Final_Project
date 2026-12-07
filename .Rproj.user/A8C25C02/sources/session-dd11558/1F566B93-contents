@@ -1,0 +1,22 @@
+---
+title: "11 - Data Cleaning"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+# Analysis files live in Analysis/; use the project root for all relative paths.
+knitr::opts_knit$set(root.dir = normalizePath("..", winslash = "/", mustWork = TRUE))
+source("00_requirements.R")
+source("Data/01_funct_DataCleaning.R")
+dir.create("Data", showWarnings = FALSE)
+```
+
+```{r clean}
+source_file <- "Data/Most-Recent-Cohorts-Institution.csv.gz"
+clean_data <- clean_institution_data(source_file)
+write_csv(clean_data, "Data/12_CleanedData.csv")
+save(clean_data, file = "Data/12_CleanedData.RData")
+dim(clean_data)
+```
+
+The cleaning step retains institution identifiers, the requested Pell variables, `ICLEVEL`, `PREDDEG`, `C150_4`, and all `PCIP` fields. It checks required columns before import and reads only selected fields to reduce memory use.

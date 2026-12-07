@@ -1,0 +1,77 @@
+source("00_requirements.R")
+load("Data/22_DataSaving.RData")
+source("00_requirements.R")
+load("Data/22_DataSaving.RData")
+clean_institution_data <- function(source_file) {
+required <- c("UNITID", "OPEID", "OPEID6", "INSTNM", "STABBR", "ICLEVEL", "PREDDEG", "C150_4",
+"OMENRYP_PELL_ALL", "OMENRAP_PELL_ALL", "OMAWDP8_PELL_ALL", "OMENRUP_PELL_ALL")
+header <- names(readr::read_csv(source_file, n_max = 0, show_col_types = FALSE))
+missing <- setdiff(required, header)
+if (length(missing)) stop("Missing required columns: ", paste(missing, collapse = ", "))
+pcip <- grep("^PCIP", header, value = TRUE)
+readr::read_csv(source_file,
+col_select = dplyr::all_of(c(required, pcip)),
+show_col_types = FALSE, guess_max = 10000)
+}
+process_institution_data <- function(clean_data) {
+state_codes <- c("AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY")
+stem_vars <- c("PCIP11","PCIP14","PCIP15","PCIP26","PCIP27","PCIP40","PCIP41")
+missing <- setdiff(stem_vars, names(clean_data))
+if (length(missing)) stop("Missing STEM fields: ", paste(missing, collapse = ", "))
+four_year_data <- clean_data |>
+dplyr::filter(ICLEVEL == 1, STABBR %in% state_codes) |>
+dplyr::mutate(
+STEM_SHARE = dplyr::if_else(
+dplyr::if_all(dplyr::all_of(stem_vars), ~ !is.na(.x)),
+rowSums(dplyr::across(dplyr::all_of(stem_vars))), NA_real_),
+STEM_GROUP = dplyr::case_when(
+is.na(STEM_SHARE) ~ NA_character_,
+STEM_SHARE >= 0.50 ~ "STEM-focused",
+TRUE ~ "Other institutions"
+),
+STEM_BINARY = as.integer(STEM_SHARE >= 0.50),
+PREDDEG = factor(PREDDEG)
+)
+eligible_data <- four_year_data |>
+dplyr::filter(!is.na(STEM_SHARE), !is.na(C150_4))
+group_summary <- eligible_data |>
+dplyr::group_by(STEM_GROUP) |>
+dplyr::summarise(n = dplyr::n(), mean_graduation = mean(C150_4),
+median_graduation = median(C150_4), sd_graduation = sd(C150_4), .groups = "drop")
+list(four_year_data = four_year_data, eligible_data = eligible_data,
+group_summary = group_summary)
+}
+make_graduation_histogram <- function(data) {
+ggplot2::ggplot(data, ggplot2::aes(x = C150_4)) +
+ggplot2::geom_histogram(bins = 30, na.rm = TRUE) +
+ggplot2::labs(title = "Graduation rates among four-year institutions", x = "Graduation rate", y = "Institutions") +
+ggplot2::theme_minimal()
+}
+run_graduation_tests <- function(data) {
+stem <- data$C150_4[data$STEM_GROUP == "STEM-focused"]
+other <- data$C150_4[data$STEM_GROUP == "Other institutions"]
+welch <- t.test(stem, other, alternative = "greater", var.equal = FALSE)
+wilcox <- wilcox.test(stem, other, alternative = "greater", exact = FALSE)
+list(welch = welch, wilcox = wilcox)
+}
+Most.Recent.Cohorts.Institution <- read.csv("~/GitHub/Stat107_Final_Project/Most-Recent-Cohorts-Institution.csv", header=FALSE)
+View(Most.Recent.Cohorts.Institution)
+# Install and load packages used throughout the project.
+packages <- c("tidyverse", "readr", "knitr", "rmarkdown", "broom", "sandwich", "lmtest")
+make_stem_share_histogram <- function(data) {
+ggplot2::ggplot(data, ggplot2::aes(x = STEM_SHARE)) +
+ggplot2::geom_histogram(bins = 30, na.rm = TRUE) +
+ggplot2::geom_vline(xintercept = .50, linetype = "dashed") +
+ggplot2::labs(title = "Distribution of selected STEM degree shares", x = "Selected STEM share", y = "Institutions") +
+ggplot2::theme_minimal()
+}
+source("00_requirements.R")
+load("Data/22_DataSaving.RData")
+library(readr)
+Most_Recent_Cohorts_Institution <- read_csv("Most-Recent-Cohorts-Institution.csv")
+View(Most_Recent_Cohorts_Institution)
+# Install missing packages, then load all packages used by the project.
+packages <- c("tidyverse", "readr", "knitr", "rmarkdown", "sandwich", "lmtest")
+missing <- setdiff(packages, rownames(installed.packages()))
+if (length(missing) > 0) install.packages(missing)
+invisible(lapply(packages, library, character.only = TRUE))

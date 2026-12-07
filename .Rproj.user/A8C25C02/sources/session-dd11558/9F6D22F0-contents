@@ -1,0 +1,35 @@
+---
+title: "41 - Statistical Analysis"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+# Detect whether knitting started in the project root or in Analysis/.
+project_root <- if (file.exists("00_requirements.R")) {
+  normalizePath(getwd(), winslash = "/")
+} else if (file.exists(file.path("..", "00_requirements.R"))) {
+  normalizePath("..", winslash = "/")
+} else {
+  stop("Cannot find 00_requirements.R. Open the STAT107_STEM_Project folder in RStudio and knit again.")
+}
+knitr::opts_knit$set(root.dir = project_root)
+source(file.path(project_root, "00_requirements.R"))
+source(file.path(project_root, "R", "04_funct_StatisticalAnalysis.R"))
+load("Data/22_DataSaving.RData")
+```
+
+```{r tests}
+tests <- run_graduation_tests(eligible_data)
+tests$welch
+tests$wilcox
+```
+
+```{r adjusted-model}
+adjusted <- fit_adjusted_model(eligible_data)
+adjusted$robust_test
+adjusted$confidence_intervals
+summary(adjusted$model)
+save(tests, adjusted, file = "Data/41_StatisticalResults.RData")
+```
+
+Welch's test compares the two group means without assuming equal variances. The Wilcoxon rank-sum test is a supplementary distributional comparison. The exploratory linear model adjusts for `PREDDEG` and uses standard errors clustered by state. These are observational associations, not causal effects.

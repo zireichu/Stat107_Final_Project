@@ -1,0 +1,39 @@
+---
+title: "41 - Statistical Analysis"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+project_root <- normalizePath(getwd(), winslash = "/")
+if (!file.exists(file.path(project_root, "00_requirements.R"))) {
+  input_file <- knitr::current_input()
+  if (!is.null(input_file) && file.exists(input_file)) {
+    project_root <- normalizePath(dirname(input_file), winslash = "/")
+  }
+}
+if (!file.exists(file.path(project_root, "00_requirements.R"))) {
+  stop("Cannot find 00_requirements.R. Open the folder containing all project files in RStudio, then knit again.")
+}
+knitr::opts_knit$set(root.dir = project_root)
+source(file.path(project_root, "00_requirements.R"))
+source(file.path(project_root, "04_funct_StatisticalAnalysis.R"))
+processed_file <- file.path(project_root, "22_DataSaving.RData")
+if (!file.exists(processed_file)) stop("Missing 22_DataSaving.RData. Knit 21_DataProcessing.Rmd first.")
+load(processed_file)
+```
+
+```{r tests}
+tests <- run_graduation_tests(eligible_data)
+tests$welch
+tests$wilcox
+```
+
+```{r adjusted-model}
+adjusted <- fit_adjusted_model(eligible_data)
+adjusted$robust_test
+adjusted$confidence_intervals
+summary(adjusted$model)
+save(tests, adjusted, file = "41_StatisticalResults.RData")
+```
+
+

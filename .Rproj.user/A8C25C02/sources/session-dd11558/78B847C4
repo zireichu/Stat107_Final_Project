@@ -1,0 +1,27 @@
+{
+    "id": "78B847C4",
+    "path": "~/GitHub/Stat107_Final_Project/11_DataCleaning.Rmd",
+    "project_path": "11_DataCleaning.Rmd",
+    "type": "r_markdown",
+    "hash": "3358144421",
+    "contents": "",
+    "dirty": false,
+    "created": 1796597700201.0,
+    "source_on_save": false,
+    "relative_order": 8,
+    "properties": {
+        "source_window_id": "",
+        "Source": "Source",
+        "cursorPosition": "31,0",
+        "scrollLine": "16",
+        "working_dir": "project"
+    },
+    "folds": "",
+    "lastKnownWriteTime": 1796601952,
+    "encoding": "UTF-8",
+    "collab_server": "",
+    "source_window": "",
+    "last_content_update": 1796601952549,
+    "read_only": false,
+    "read_only_alternatives": []
+}

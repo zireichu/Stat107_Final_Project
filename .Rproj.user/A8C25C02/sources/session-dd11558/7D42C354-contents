@@ -1,0 +1,112 @@
+# STAT 107 Final Project: STEM Focus and Graduation Rates
+
+## Research question
+
+**Do STEM-focused colleges have higher graduation rates than other universities?** The analysis compares four-year institutions in the 50 U.S. states. For precision, the comparison group is called **Other institutions**, because not every four-year college is technically a university.
+
+## Project overview
+
+This project uses the supplied U.S. Department of Education College Scorecard institutional dataset. Four-year institutions are identified using `ICLEVEL == 1`; graduation outcomes are measured with `C150_4`. An institution is classified as STEM-focused when the sum of seven selected STEM-related program shares (`PCIP11`, `PCIP14`, `PCIP15`, `PCIP26`, `PCIP27`, `PCIP40`, and `PCIP41`) is at least 0.50.
+
+This is a project-specific STEM proxy, not an official or exhaustive STEM classification. Institutions missing any of the seven PCIP values are not classified; missing values are not treated as zero. The analysis is observational and supports conclusions about association, not causation.
+
+## Repository structure
+
+```text
+STAT107_STEM_Project/
+├── README.md
+├── 00_requirements.R
+├── FinalReport.Rmd
+├── Data/
+│   └── Most-Recent-Cohorts-Institution.csv.gz
+├── Analysis/
+│   ├── 11_DataCleaning.Rmd
+│   ├── 21_DataProcessing.Rmd
+│   ├── 31_DataVisualization.Rmd
+│   └── 41_StatisticalAnalysis.Rmd
+├── R/
+│   ├── 01_funct_DataCleaning.R
+│   ├── 02_funct_DataProcessing.R
+│   ├── 03_funct_Plots.R
+│   └── 04_funct_StatisticalAnalysis.R
+└── Results/
+```
+
+## File descriptions
+
+- `00_requirements.R`: installs (if needed) and loads every R package used in the project.
+- `R/01_funct_DataCleaning.R`: imports required College Scorecard variables and all PCIP fields; checks required columns.
+- `R/02_funct_DataProcessing.R`: filters to four-year institutions in the 50 states, calculates STEM shares, classifies institutions, and creates group summaries.
+- `R/03_funct_Plots.R`: reusable functions for descriptive plots.
+- `R/04_funct_StatisticalAnalysis.R`: reusable functions for Welch and Wilcoxon tests and the adjusted regression with state-clustered standard errors.
+- `Analysis/11_DataCleaning.Rmd`: data import, cleaning, and saving of the cleaned dataset.
+- `Analysis/21_DataProcessing.Rmd`: STEM-share calculation, institution classification, and group summary.
+- `Analysis/31_DataVisualization.Rmd`: descriptive plots and summaries saved to `Results/`.
+- `Analysis/41_StatisticalAnalysis.Rmd`: hypothesis tests, adjusted regression, and statistical output.
+- `FinalReport.Rmd`: final 6–8 page report; all code is hidden in the knitted output.
+- `Data/Most-Recent-Cohorts-Institution.csv.gz`: compressed source dataset. It is compressed to fit GitHub's individual-file size limit; `readr::read_csv()` reads the `.gz` file directly.
+- `Data/` and `Results/`: generated intermediate data, plots, tables, and statistical results after running the workflow.
+
+## Packages and installation
+
+The package setup script installs and loads:
+
+- `tidyverse` (including `dplyr` and `ggplot2`)
+- `readr`
+- `knitr`
+- `rmarkdown`
+- `sandwich`
+- `lmtest`
+
+Run `source("00_requirements.R")` in RStudio. To knit the report to PDF, a LaTeX installation is also required. The recommended option is TinyTeX:
+
+```r
+install.packages("tinytex")
+tinytex::install_tinytex()
+```
+
+Restart RStudio after installing TinyTeX if the LaTeX executable is not detected.
+
+## Reproducing the analysis
+
+**Start from a fresh R session and use the project root directory** (the folder containing `00_requirements.R`). Keep the folder structure unchanged.
+
+1. Open the project folder in RStudio (or set the working directory to the project root).
+2. Run `00_requirements.R`.
+3. Knit `Analysis/11_DataCleaning.Rmd`. This creates `Data/12_CleanedData.RData` and `Data/12_CleanedData.csv`.
+4. Knit `Analysis/21_DataProcessing.Rmd`. This creates `Data/22_DataSaving.RData` and `Results/22_GroupSummary.csv`.
+5. Knit `Analysis/31_DataVisualization.Rmd`. This creates descriptive plots in `Results/`.
+6. Knit `Analysis/41_StatisticalAnalysis.Rmd`. This runs the inferential tests and adjusted model and saves `Data/41_StatisticalResults.RData`.
+7. Knit `FinalReport.Rmd` to PDF. The final report calculates its tables, test statistics, model estimates, and figures from the processed data.
+
+The four analysis R Markdown files set their knitting root to the project root automatically. If running individual code chunks manually rather than knitting, first set the working directory to the project root. Do not begin with `41_StatisticalAnalysis.Rmd` or `FinalReport.Rmd`; the earlier steps create the required intermediate files.
+
+## Main analysis and results
+
+The supplied dataset contains 6,278 institutions and 3,379 variables. Filtering to four-year institutions in the 50 states produces 2,903 institutions. A total of 2,415 have complete values for all seven selected PCIP fields; 72 meet the 50% STEM threshold. Requiring a nonmissing graduation-rate outcome leaves 2,202 institutions in the primary comparison: 65 STEM-focused and 2,137 other institutions.
+
+| Group | n | Mean graduation rate | Median | Standard deviation |
+|---|---:|---:|---:|---:|
+| STEM-focused | 65 | 69.02% | 71.03% | 22.15 percentage points |
+| Other institutions | 2,137 | 50.94% | 51.13% | 21.03 percentage points |
+
+The recalculated unadjusted mean difference is approximately **18.07 percentage points** (two-sided 95% CI approximately 12.51 to 23.63 percentage points). The one-sided Welch test gives p approximately `5.99e-9`; the one-sided Wilcoxon rank-sum test gives p approximately `3.75e-11`. An exploratory regression controlling for `PREDDEG` and using state-clustered standard errors estimates an adjusted difference of approximately **16.25 percentage points** (95% CI approximately 10.12 to 22.38; p approximately `2.05e-7`; R-squared approximately 0.080). These are associations, not causal effects. The report recalculates results when knitted; use its output as the final source of reported numbers.
+
+## Important interpretation and limitations
+
+- The STEM classification is a limited project-specific proxy based on seven selected PCIP fields and a 50% threshold.
+- The STEM-focused group is much smaller than the comparison group.
+- Complete-case classification may introduce selection bias if missing PCIP values are systematic.
+- `C150_4` is a defined graduation-rate measure and does not represent every student's outcome.
+- The adjusted model controls for `PREDDEG` but not all possible confounders.
+- State-clustered standard errors account partly for within-state dependence, but do not eliminate confounding.
+- Results describe an association and do not show that STEM focus causes higher graduation rates.
+
+## Before submitting
+
+- [ ] Run the entire workflow in order from a clean R session.
+- [ ] Knit `FinalReport.Rmd` successfully to PDF and confirm the report is 6–8 pages.
+- [ ] Confirm no R code appears in the knitted PDF.
+- [ ] Replace the three contribution placeholders in `FinalReport.Rmd` with accurate team-member names, substantial coding/analysis contributions, and corresponding GitHub commits.
+- [ ] Commit all source files, the compressed dataset, and generated deliverables to GitHub.
+- [ ] Upload the knitted PDF to Gradescope and submit the GitHub repository link.

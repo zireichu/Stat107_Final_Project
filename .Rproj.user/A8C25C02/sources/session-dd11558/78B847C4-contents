@@ -1,0 +1,31 @@
+---
+title: "11 - Data Cleaning"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+# All project files are stored together in this directory.
+project_root <- normalizePath(getwd(), winslash = "/")
+if (!file.exists(file.path(project_root, "00_requirements.R"))) {
+  input_file <- knitr::current_input()
+  if (!is.null(input_file) && file.exists(input_file)) {
+    project_root <- normalizePath(dirname(input_file), winslash = "/")
+  }
+}
+if (!file.exists(file.path(project_root, "00_requirements.R"))) {
+  stop("Cannot find 00_requirements.R. Open the folder containing all project files in RStudio, then knit again.")
+}
+knitr::opts_knit$set(root.dir = project_root)
+source(file.path(project_root, "00_requirements.R"))
+source(file.path(project_root, "01_funct_DataCleaning.R"))
+```
+
+```{r clean}
+source_file <- "Most-Recent-Cohorts-Institution.csv.gz"
+if (!file.exists(source_file)) stop("Source dataset not found: ", source_file)
+clean_data <- clean_institution_data(source_file)
+write_csv(clean_data, "12_CleanedData.csv")
+save(clean_data, file = "12_CleanedData.RData")
+dim(clean_data)
+```
+

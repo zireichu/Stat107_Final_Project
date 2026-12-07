@@ -1,113 +1,199 @@
 ---
-title: "Study of the Effect of STEM Majors on Average Graduation Rates"
-output: pdf_document
+title: "Do STEM-Focused Colleges Have Higher Graduation Rates?"
+output:
+  pdf_document:
+    fig_caption: true
+    latex_engine: xelatex
 ---
 
+```{r setup, include=FALSE}
+# All source files, scripts, and data are stored in the same project directory.
+project_root <- normalizePath(getwd(), winslash = "/")
+if (!file.exists(file.path(project_root, "00_requirements.R"))) {
+  input_file <- knitr::current_input()
+  if (!is.null(input_file) && file.exists(input_file)) {
+    project_root <- normalizePath(dirname(input_file), winslash = "/")
+  }
+}
+if (!file.exists(file.path(project_root, "00_requirements.R"))) {
+  stop("Cannot find 00_requirements.R. Open the folder containing all project files in RStudio, then knit again.")
+}
+knitr::opts_knit$set(root.dir = project_root)
+processed_file <- file.path(project_root, "22_DataSaving.RData")
+if (!file.exists(processed_file)) stop("Run 11_DataCleaning.Rmd and 21_DataProcessing.Rmd before knitting this report.")
+source(file.path(project_root, "00_requirements.R"))
+source(file.path(project_root, "04_funct_StatisticalAnalysis.R"))
+load(processed_file)
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.align = "center", out.width = "85%")
+tests <- run_graduation_tests(eligible_data)
+stem <- eligible_data$C150_4[eligible_data$STEM_GROUP == "STEM-focused"]
+other <- eligible_data$C150_4[eligible_data$STEM_GROUP == "Other institutions"]
+welch <- tests$welch
+mean_difference <- mean(stem) - mean(other)
+se_difference <- sqrt(var(stem)/length(stem) + var(other)/length(other))
+ci_half <- qt(.975, df=welch$parameter) * se_difference
+mean_ci <- c(mean_difference-ci_half, mean_difference+ci_half)
+adjusted <- fit_adjusted_model(eligible_data)
+adj_est <- unname(coef(adjusted$model)["STEM_BINARY"])
+adj_ci <- adjusted$confidence_intervals["STEM_BINARY", ]
+adj_p <- adjusted$robust_test["STEM_BINARY", 4]
+pooled_sd <- sqrt(((length(stem)-1)*var(stem)+(length(other)-1)*var(other))/(length(stem)+length(other)-2))
+cohens_d <- mean_difference/pooled_sd
+```
 
-This project examines whether states with more than 40% of their four-year institutions classified as predominantly STEM-focused have higher average graduation rates than states with 40% or fewer such institutions. The analysis uses institutional data from the U.S. Department of Education College Scorecard. Four-year institutions are identified using the dataset's `ICLEVEL` field, and graduation outcomes are measured using `C150_4`. The preliminary operational definition sums seven selected STEM-related program shares and classifies an institution as STEM-focused when the sum is at least 50%. Initial inspection of the uploaded data identifies 2,903 four-year institutions across the 50 states, with 2,415 having complete values for the seven selected program fields. Seventy-two institutions meet the current STEM threshold, and no state exceeds the 40% state-level threshold. Unfortunately, this was not discovered until after I had finished writing the code for file 21, at which point I would not have time to redo everything before the halfway report is due. I will go back and revise the research question for the final project.
+# Github Link
+
+https://github.com/zireichu/Stat107_Final_Project
 
 
-The project is motivated by the importance of STEM education to the workforce, innovation, and economic development. Comparing state-level institutional composition and graduation outcomes may provide an initial description of whether these measures move together. The analysis may be of interest to education researchers, policymakers, and institutions considering how academic program offerings relate to student completion. I would have been testing the hypothesis that states with a proportion of universities focusing in STEM above 40% would have a higher average graduation rate, but the research question needs to be reworked.
+# Abstract
 
-- The project uses the U.S. Department of Education College Scorecard institutional dataset, which contains 6,278 institutions and 3,379 variables in the supplied CSV.
-- Filtering to `ICLEVEL == 1` produces 2,903 four-year institutions across the 50 states.
-- Of these institutions, 2,415 have complete values for the seven selected PCIP fields. Under the preliminary definition that at least 50% of awarded degrees must be in those fields, 72 institutions are classified as STEM-focused.
-- No state exceeds the proposed 40% STEM-institution threshold. Thus, the current data definition produces no states in the above-40% group, so the planned Welch two-sample t-test cannot be performed.
-- The next priority is to review and justify the STEM field definition and institution-level threshold, then rerun the state aggregation, visualizations, and statistical analysis.
+  My focus is to understand if a graduation rate from a four year college, focused on STEM, differs from that of a non-STEM focused institution. For our unit of study, four year colleges were selected, through usage of ICLEVEL==1 from within the dataset provided by the US DOE, College Scorecard Institutional file. Graduation rate was considered to be the outcome in focus through usage of the variable C150_4. Definition of 'STEM focused institutions' consisted of the identification of institutions where 50% or more of degree awards share were represented by seven STEM related program categories (i.e. PCIP11, PCIP14, PCIP15, PCIP26, PCIP27, PCIP40 and PCIP41). Within 2,903 four year institutions present within the dataset, 2,415 had data for the seven fields. Imposing a condition for graduation rate to be non-missing resulted in the consideration of 2,202 institutions for our comparison with 65 STEM focused and 2,137 non STEM focused institutions respectively. Compared with 50.94 % in non STEM focused institutions the STEM focused institutions reported a graduation rate of 69.02 %, a positive difference of some 18.07 percentage points.
 
-The project uses the supplied `Most-Recent-Cohorts-Institution - Copy.csv` file, identified as a U.S. Department of Education College Scorecard institutional dataset. The supplied file contains 6,278 rows and 3,379 columns. Each row represents an institution. Because the supplied CSV's release date has not been independently verified from the file itself, all numerical findings below are explicitly tied to this project copy rather than claimed to be the newest College Scorecard release.
 
-The analysis uses the following variables:
+# 1. Introduction
 
-| Variable | Description | Role |
-|---|---|---|
-| `UNITID` | Institution identifier | Unique institution key |
-| `OPEID`, `OPEID6` | Additional institution identifiers | Identification |
-| `INSTNM` | Institution name | Identification |
-| `STABBR` | State abbreviation | State aggregation |
-| `ICLEVEL` | Institution level | Four-year institution filter |
-| `PREDDEG` | Predominant degree awarded | Institution description |
-| `C150_4` | Four-year graduation rate | Outcome |
-| `PCIP11` | Computer and information sciences | STEM degree-share component |
-| `PCIP14` | Engineering | STEM degree-share component |
-| `PCIP15` | Engineering technologies | STEM degree-share component |
-| `PCIP26` | Biological and biomedical sciences | STEM degree-share component |
-| `PCIP27` | Mathematics and statistics | STEM degree-share component |
-| `PCIP40` | Physical sciences | STEM degree-share component |
-| `PCIP41` | Science technologies | STEM degree-share component |
+  The aim of this project is to examine whether four-year institutions focused on STEM fields differ in graduation rates from those four-year institutions that are not STEM focused. Degree completion may be associated with institutional focus and degree graduation, thus this comparison considers whether institutions focused in a STEM set of disciplines demonstrate different results. I defined institutions, and those institutions not meeting the focus definition I called "non-STEM focused four-year institutions", for comparative purposes, to avoid terminology confusion where not every institution may be a university.
 
-The current workflow selects four-year institutions using `ICLEVEL == 1`. This produces 2,903 institutions across the 50 states in the supplied file. Of these, 2,202 have a nonmissing `C150_4` graduation-rate value.
+  The objective is to juxtapose graduate results of this institution and other institutions, to characterize the magnitude of any difference observed and to consider whether it persists when controlling for predominant qualification level. Given the observational nature of the data, the analysis cannot substantiate claims.
 
-The STEM share is calculated from seven selected PCIP variables. Institutions are classified only when all seven values are present; missing PCIP values are not treated as zero. There are 2,415 institutions with complete values for all seven selected fields.
 
-The cleaning workflow also checks missing values and duplicate `UNITID` values. The source data should remain unchanged; cleaned and processed datasets are saved as separate files.
+# 2. Executive Summary
 
-For institution \(i\), the preliminary STEM share is:
+- The study utilizes data from College Scorecard, looking specifically at 2,903 four-year colleges across all 50 states.
+- As a concentration of an institution is determined as 50 per cent or more of an institution's awarded degree share within our selection of PCIP categories then it is determined to be STEM focused in our selection. 72 institutions were defined as STEM focused from 2,415 institutions with our STEM related PCIP categories being defined as having data for all fields.
+- A comparison set that comprises 2,202 institutions reporting both STEM completions and graduation rate, which includes 65 STEM-focused institutions and 2,137 non-STEM focused institutions.
+- STEM focused schools have an average graduation rate of 69.02 %, other schools have an average graduation rate of 50.94 %, which means there is an approximately 18.07 percentage point difference (Welch p = `r format.pval(welch$p.value, digits=3)`).
+- The model adjustment showed an association of around 16.25 percentage points, having controlled for the primary degree level. Limitations include a STEM-only sample, missing data, a limited definition of STEM, and unaccounted for institution effects.
 
-\[
-STEMShare_i =
-PCIP11_i + PCIP14_i + PCIP15_i + PCIP26_i +
-PCIP27_i + PCIP40_i + PCIP41_i
-\]
+# 3. Data
 
-An institution is classified as predominantly STEM-focused when its calculated STEM share is at least 0.50. This is a project-specific operational definition. The seven selected fields may not cover every discipline that could reasonably be considered STEM.
+## 3.1 Source and sample
 
-For state \(s\), the state STEM-institution proportion is:
+  For the project, I used the provided College Scorecard CSV file containing 6,278 rows and 3,379 columns. I considered institutions located in one of the 50 U.S. states and designated as four-year institutions ( ICLEVEL == 1 ), a selection which yielded 2,903 institutions. There are 2,202 institutions for which C150_4 is not missing, and 2,415 institutions have values in all seven selected PCIP fields.
 
-\[
-STEMProportion_s =
-\frac{\text{Number of classified STEM-focused four-year institutions in state }s}
-{\text{Number of four-year institutions in state }s\text{ with complete selected PCIP data}}
-\]
+## 3.2 Variables
 
-The state group is defined as `Above 40%` if this proportion is strictly greater than 0.40, and `40% or Below` otherwise.
+| Variable | Role |
+|---|---|
+| `UNITID` | Institution identifier |
+| `INSTNM` | Institution name |
+| `STABBR` | State abbreviation |
+| `ICLEVEL` | Institution level; 1 indicates four-year |
+| `PREDDEG` | Predominant degree awarded; adjustment variable |
+| `C150_4` | Four-year graduation-rate outcome |
+| `PCIP11`, `PCIP14`, `PCIP15`, `PCIP26`, `PCIP27`, `PCIP40`, `PCIP41` | Selected STEM-related degree shares |
 
-In the supplied data, 72 of 2,415 institutions with complete selected PCIP data meet the 50% institution-level definition. However, the state with the largest resulting proportion has 5 qualifying institutions out of 33 (15.15%). Thus, no state meets the separate, greater-than-40% state-level cutoff.
+  The cleaning script also retains the requested Pell variables and all PCIP fields for further exploration.
 
-The initial processing of the supplied CSV produced the following counts:
+## 3.3 Operational definition
 
-| Measure | Preliminary result |
+  For each institution, the chosen share of STEM is the total of the seven above PCIP variables. Institutions are classified as STEM-focused when that total is 0.50 or more. Institutions with a total less than 0.50 are classified as institutions*. Institutions that are missing any one of the seven PCIP values are not classified, and are excluded from the main comparison.
+
+  The definitions presented here are meant as a project specific approximation, not an exhaustive or standard STEM classification. Fields considered as STEM may have been excluded from these selected categories. The 50% threshold was chosen as a means of identifying institutions for which the selected categories make up a majority of their degree conferrals.
+
+
+# 4. Methods
+
+  The main outcome variable is C150_4, in a range from 0-1. The graduation rate for STEM focused institutions is compared to the mean graduation rate for all other four year institutions. The primary statistical test is a one sided Welch two sample t test (does not assume equal variance), and a Wilcoxon rank sum test is conducted for confirmation. In an exploratory analysis a linear regression controlling for PREDDEG is conducted, with state clustered standard errors (partly controlling for state effects).
+
+  For the linear regression the null was there is no difference in graduation rate between the groups and the alternate was the STEM focused group has an graduation rate.
+
+# 5. Results
+
+## 5.1 Sample counts
+
+| Measure | Count |
 |---|---:|
-| Institutions in original dataset | 6,278 |
-| Variables in original dataset | 3,379 |
-| Four-year institutions in the 50 states (`ICLEVEL == 1`) | 2,903 |
-| Four-year institutions with a reported `C150_4` value | 2,202 |
-| Four-year institutions with complete values for all seven selected PCIP fields | 2,415 |
-| Institutions meeting the 50% selected-STEM-share threshold | 17 |
-| States in the analysis | 50 |
-| States with more than 40% STEM-focused institutions | 0 |
+| Institutions in supplied dataset | 6,278 |
+| Variables in supplied dataset | 3,379 |
+| Four-year institutions in the 50 states | 2,903 |
+| Four-year institutions with complete selected PCIP data | 2,415 |
+| Institutions meeting the 50% STEM threshold (among complete PCIP cases) | 72 |
+| Institutions with both complete selected PCIP data and graduation rate | 2,202 |
+| STEM-focused institutions in primary comparison | 65 |
+| Other institutions in primary comparison | 2,137 |
 
-Under the current operational definition, the largest state-level STEM proportion is 15.15% (Maryland: 5 of 33 institutions with complete selected PCIP data). South Dakota is next at 12.50% (2 of 16). The unweighted mean of the 50 state-level average graduation rates is approximately 50.49%; the median state average is approximately 49.99%.
-```{r}
-source("~/GitHub/Stat107_Final_Project/00_requirements.R")
-knitr::include_graphics("31_GraduationHistogram.png")
+  Seven of the 72 institutions meeting the STEM threshold do not have a reported `C150_4` value, which is why the primary comparison includes 65 STEM-focused institutions rather than 72.
+
+## 5.2 Descriptive comparison
+
+```{r descriptive-table}
+knitr::kable(
+  group_summary |>
+    dplyr::mutate(
+      mean_graduation = sprintf("%.2f%%", 100*mean_graduation),
+      median_graduation = sprintf("%.2f%%", 100*median_graduation),
+      sd_graduation = sprintf("%.2f pp", 100*sd_graduation)
+    ),
+  col.names = c("Institution group", "n", "Mean graduation rate", "Median", "Standard deviation"),
+  caption = "Graduation-rate summaries by institutional STEM classification"
+)
 ```
-The planned histogram of `C150_4` will show the distribution of institution-level graduation rates among four-year institutions. It will help identify concentration, skewness, and unusually high or low values.
-```{r}
-knitr::include_graphics("32_STEMHistogram.png")
+
+  The observed difference in means is approximately **18.07 percentage points** in favor of STEM-focused institutions. The medians show the same direction of difference.
+
+```{r group-plot, fig.width=8, fig.height=5}
+ggplot(eligible_data, aes(x = STEM_GROUP, y = C150_4)) +
+  geom_boxplot() +
+  labs(title = "Graduation Rates by Institutional STEM Classification",
+       x = NULL, y = "Graduation rate") +
+  theme_minimal()
 ```
-The STEM-share histogram will show how the selected seven fields contribute to institutions' awarded degrees. A vertical reference line at 0.50 will show the institution classification threshold.
-```{r}
-knitr::include_graphics("33_StateSTEMProportions.png")
+
+
+
+## Distribution of graduation rates
+
+```{r graduation-histogram, fig.width=7, fig.height=4, fig.cap="Distribution of graduation rates in the primary comparison sample."}
+ggplot(eligible_data, aes(x=C150_4)) +
+  geom_histogram(bins=30, color="white") +
+  labs(title="Graduation-rate distribution", x="Graduation rate", y="Institutions") +
+  theme_minimal()
 ```
-A state bar chart will display the proportion of four-year institutions classified as STEM-focused in each state. A horizontal line at 0.40 will identify the proposed state threshold.
-```{r}
-knitr::include_graphics("34_GraduationBoxplot.png")
+
+  The outcome is bounded between zero and one and may not be normally distributed. This plot provides context for the mean comparison and motivates the supplementary rank-based test.
+
+## Distribution of selected STEM shares
+
+```{r stem-histogram, fig.width=7, fig.height=4, fig.cap="Distribution of selected STEM degree shares. The dashed line marks the 50% institution-level classification threshold."}
+ggplot(four_year_data |> filter(!is.na(STEM_SHARE)), aes(x=STEM_SHARE)) +
+  geom_histogram(bins=30, color="white") +
+  geom_vline(xintercept=.50, linetype="dashed") +
+  labs(title="Selected STEM-share distribution", x="Selected STEM degree share", y="Institutions") +
+  theme_minimal()
 ```
-A box plot is planned to compare state average graduation rates between the two groups. However, it should not be interpreted or presented as a two-group comparison until both groups contain states.
-```{r}
-knitr::include_graphics("35_STEMGraduationScatterplot.png")
+
+  Only 72 of the 2,415 institutions with complete PCIP data meet the threshold, showing that the classification is relatively strict.
+
+## 5.3 Hypothesis test
+
+  The one-sided Welch t-test gives a p-value of approximately `r format.pval(welch$p.value, digits=3)`. The estimated mean difference is approximately `r sprintf("%.4f", mean_difference)`, with a two-sided 95% confidence interval of `r sprintf("%.4f", mean_ci[1])` to `r sprintf("%.4f", mean_ci[2])` (approximately `r sprintf("%.2f",100*mean_ci[1])` to `r sprintf("%.2f",100*mean_ci[2])` percentage points). This provides strong statistical evidence that the average `C150_4` value is higher in the STEM-focused group in this sample. A supplementary one-sided Wilcoxon rank-sum test also indicates a difference in the same direction (p = `r format.pval(tests$wilcox$p.value, digits=3)`). The pooled-standard-deviation effect size is Cohen’s d = `r round(cohens_d,2)`.
+
+  The size of the STEM-focused group is relatively small (65 institutions), so its mean may be more sensitive to individual institutions than the mean for the comparison group. Statistical significance does not by itself establish practical or causal importance.
+
+## 5.4 Adjusted analysis
+
+  An exploratory regression controlling for `PREDDEG` and using state-clustered standard errors estimated a STEM-focused coefficient of `r sprintf("%.4f",adj_est)` (approximately `r sprintf("%.2f",100*adj_est)` percentage points; 95% confidence interval approximately `r sprintf("%.2f",100*adj_ci[1])` to `r sprintf("%.2f",100*adj_ci[2])` percentage points; p = `r format.pval(adj_p,digits=3)`). The adjusted estimate is smaller than the unadjusted difference but remains positive. This suggests that differences in predominant degree level do not fully account for the observed association. The model is still limited and does not control for many other institutional characteristics.
+
+  The following diagnostic plots assess residual patterns and approximate normality. They are interpreted alongside the bounded outcome, the large sample, and the state-clustered standard errors.
+
+```{r model-diagnostics, fig.width=8, fig.height=4, fig.cap="Residual-versus-fitted and normal Q-Q diagnostic plots for the adjusted model."}
+old_par <- par(mfrow=c(1,2))
+plot(adjusted$model, which=1)
+plot(adjusted$model, which=2)
+par(old_par)
 ```
-A scatter plot will examine the continuous relationship between state STEM proportions and state average graduation rates. Unlike the two-group comparison, this plot can be generated because the STEM proportion varies across states even though none exceeds 40%.
 
-As mentioned, the research question needs to be reworked, but if there had been states above the 40% benchmark, the hypothesis being tested would have been that states with a high concentration of STEM focused universities have a higher average rate of graduation. This would have been done with a direct comparison between STEM proportion and graduation rates. Theoretically, this can be done with: 
+  The residual-versus-fitted plot is used to look for nonlinearity and unequal residual spread; the Q-Q plot shows departures from normally distributed residuals. The model R-squared is approximately `r round(summary(adjusted$model)$r.squared,3)`, so most variation in graduation rates remains unexplained by the included predictors.
 
 
-\[
-AverageGraduationRate_s =
-\beta_0 + \beta_1 STEMProportion_s + \epsilon_s
-\]
+# 6. Conclusion
 
-The coefficient \(\beta_1\) will describe the estimated change in average state graduation rate associated with a one-unit increase in the STEM proportion. The model will be evaluated using the coeficient estimate, confidence interval, p-value, \(R^2\), and residual diagnostics.
+  In the supplied dataset, STEM-focused four-year institutions had an average graduation rate of approximately 69.02%, compared with 50.94% for other four-year institutions. The approximately 18.07-percentage-point difference was statistically significant in the one-sided Welch comparison and remained positive in an exploratory regression adjusting for predominant degree level. As such, the findings support the hypothesis. Four year institutions that are primarily STEM have lower average graduation rates than the other four year institutions in the sample. I find that this difference is significant and remains so after controlling for main degree level in a simple model.
 
-Currently, there is a lot of work to do, with the research question needing to be reworked. However, as previously discussed, I am working on this project alone, since my groupmates have consistently been absent from discussion sections, and have only reached out today to communicate about the project. I have discussed with Nathalie, and I will be proceeding on my own.
+# 7. Summary of Contributions
+
+  As mentioned in the halfway report, my groupmates would not go to my discussion sections, which can be backed up by Nathalie Jones. As such, I did my halfway report by myself, and there was no way I could have joined another group for the rest of the project, seeing as I had already done most of it myself. I did the project on my own with guidance from Nathalie, and I notified both her and Professor Gomez early on that this would be the case.
+

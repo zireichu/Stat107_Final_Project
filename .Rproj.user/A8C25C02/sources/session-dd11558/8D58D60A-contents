@@ -1,0 +1,25 @@
+---
+title: "21 - Data Processing"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+# Analysis files live in Analysis/; use the project root for all relative paths.
+knitr::opts_knit$set(root.dir = normalizePath("..", winslash = "/", mustWork = TRUE))
+source("../00_requirements.R")
+source("../R/02_funct_DataProcessing.R")
+dir.create("Results", showWarnings = FALSE)
+load("Data/12_CleanedData.RData")
+```
+
+```{r process}
+processed <- process_institution_data(clean_data)
+four_year_data <- processed$four_year_data
+eligible_data <- processed$eligible_data
+group_summary <- processed$group_summary
+print(group_summary)
+save(four_year_data, eligible_data, group_summary, file = "Data/22_DataSaving.RData")
+write_csv(group_summary, "Results/22_GroupSummary.csv")
+```
+
+The analysis is restricted to the 50 states and four-year institutions (`ICLEVEL == 1`). An institution is STEM-focused when the sum of the seven selected PCIP degree shares is at least 0.50. Institutions missing any selected PCIP value are not classified. The primary comparison also requires a nonmissing `C150_4` value.

@@ -1,0 +1,29 @@
+---
+title: "11 - Data Cleaning"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+# Detect whether knitting started in the project root or in Analysis/.
+project_root <- if (file.exists("00_requirements.R")) {
+  normalizePath(getwd(), winslash = "/")
+} else if (file.exists(file.path("..", "00_requirements.R"))) {
+  normalizePath("..", winslash = "/")
+} else {
+  stop("Cannot find 00_requirements.R. Open the STAT107_STEM_Project folder in RStudio and knit again.")
+}
+knitr::opts_knit$set(root.dir = project_root)
+source(file.path(project_root, "00_requirements.R"))
+source(file.path(project_root, "R", "01_funct_DataCleaning.R"))
+dir.create("Data", showWarnings = FALSE)
+```
+
+```{r clean}
+source_file <- "Data/Most-Recent-Cohorts-Institution.csv.gz"
+clean_data <- clean_institution_data(source_file)
+write_csv(clean_data, "Data/12_CleanedData.csv")
+save(clean_data, file = "Data/12_CleanedData.RData")
+dim(clean_data)
+```
+
+The cleaning step retains institution identifiers, the requested Pell variables, `ICLEVEL`, `PREDDEG`, `C150_4`, and all `PCIP` fields. It checks required columns before import and reads only selected fields to reduce memory use.
